@@ -27,10 +27,6 @@
       #success-label{font-size:clamp(18px,4vw,24px);font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:var(--blue)}
       #success-sub{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
       #success-logo{width:64px;height:64px;object-fit:contain;background:#ffffff;margin-top:-2px}
-      #close-browser{display:none;margin-top:4px;padding:12px 26px;border:0;border-radius:12px;background:var(--blue);color:#ffffff;font:800 12px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;box-shadow:0 6px 22px rgba(37,99,235,.28);transition:background .15s ease,transform .1s ease}
-      #close-browser:hover{background:var(--blue-dark)}
-      #close-browser:active{transform:scale(.97)}
-      #close-hint{display:none;font-size:10px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase;margin-top:-4px}
       @keyframes popIn{0%{transform:scale(0);opacity:0}100%{transform:scale(1);opacity:1}}
       @keyframes drawCheck{to{stroke-dashoffset:0}}
       #wrap{padding:0}
@@ -42,9 +38,6 @@
       body.log #wrap{position:relative;z-index:1;padding:22px;max-width:1100px;margin:0 auto}
       body.log #state{display:block;font-size:14px;font-weight:800;margin-bottom:12px;letter-spacing:.08em;color:var(--blue)}
       body.log #out{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;background:#ffffff;border:1px solid var(--line);border-radius:14px;padding:16px;height:calc(100vh - 105px);overflow:auto;color:#0a1a2f}
-      body.already #success-logo,body.already #success-sub{display:none}
-      body.already #close-browser{display:inline-block}
-      body.already #close-hint{display:block}
       .ok{color:#16a34a}.bad{color:var(--red)}.warn{color:#d97706}code{color:#0a1a2f;background:#dbe8ff;padding:2px 5px;border-radius:4px}
       @media(max-width:520px){
         #brand{padding:14px 16px;font-size:10px;letter-spacing:.12em}
@@ -82,8 +75,6 @@
       <div id="success-label">GoldHEN Loaded</div>
       <img id="success-logo" src="matronics-logo.png" alt="Matronics" />
       <div id="success-sub">Matronics • +961 70 962 401</div>
-      <button id="close-browser" type="button">Close Browser</button>
-      <div id="close-hint">HEN already running — close browser and have fun</div>
     </div>
 
     <div id="wrap"><div id="state"></div><div id="out"></div></div>
@@ -93,83 +84,6 @@
       var urlParams = new URLSearchParams(rawQuery);
       var payload = urlParams.get("payload");
       if (payload === "hen" || payload === "goldhen") window.selectedPayload = payload;
-
-      /* ---- HEN already loaded: persistent flag + real success detection ---- */
-      (function () {
-        var KEY = "matronics_hen_loaded";
-        var marked = false;
-        function flagSet() {
-          try { return localStorage.getItem(KEY) === "1"; } catch (e) { return false; }
-        }
-        function flagWrite() {
-          try { localStorage.setItem(KEY, "1"); } catch (e) {}
-        }
-        function flagClear() {
-          try { localStorage.removeItem(KEY); } catch (e) {}
-        }
-        function markAlready() {
-          if (marked) return;
-          marked = true;
-          document.body.classList.remove("fail");
-          document.body.classList.add("done", "already");
-          var lbl = document.getElementById("success-label");
-          if (lbl) lbl.textContent = "HEN Already Loaded";
-          var hint = document.getElementById("close-hint");
-          if (hint) hint.textContent = "HEN already running — close browser and have fun";
-          var m = document.getElementById("msg");
-          if (m) m.style.display = "none";
-        }
-
-        // 1) Previous successful run in this browser session
-        if (flagSet()) { markAlready(); }
-
-        // 2) Runtime globals (HEN already running right now)
-        if (window.goldhen || window.GoldHEN || window.__henLoaded) {
-          flagWrite();
-          markAlready();
-        }
-
-        // 3) Watch body.className for "done" — this is what jb.js sets on success
-        try {
-          var mo = new MutationObserver(function () {
-            if (document.body.classList.contains("done") &&
-                !document.body.classList.contains("fail") &&
-                !document.body.classList.contains("already")) {
-              flagWrite();
-            }
-          });
-          mo.observe(document.body, { attributes: true, attributeFilter: ["class"] });
-        } catch (e) {}
-
-        // 4) Wrap __finishUI if jb.js (afunix stage) assigns it later
-        try {
-          var desc = Object.getOwnPropertyDescriptor(window, "__finishUI");
-          if (!desc || desc.configurable) {
-            Object.defineProperty(window, "__finishUI", {
-              configurable: true,
-              get: function () { return this.__finishUI_wrapped; },
-              set: function (fn) {
-                this.__finishUI_wrapped = function (ok) {
-                  if (ok) flagWrite();
-                  return fn.apply(this, arguments);
-                };
-              }
-            });
-          }
-        } catch (e) {}
-
-        window.__markHenLoaded = function () { flagWrite(); markAlready(); };
-        window.__resetHenLoaded = function () { flagClear(); marked = false; };
-      })();
-
-      document.addEventListener("click", function (e) {
-        var t = e.target;
-        if (t && t.id === "close-browser") {
-          window.close();
-          try { history.back(); } catch (err) {}
-          try { location.href = "about:blank"; } catch (err) {}
-        }
-      });
 
       var fwMatch = /PlayStation\s+4[\/ ](\d+)\.(\d+)/.exec(navigator.userAgent);
       if (fwMatch) {
@@ -280,7 +194,6 @@
       }
 
       function loaderError() {
-        if (document.body.classList.contains("already")) return;
         document.body.className = "fail";
         var m = "Loader files unavailable. Reconnect Wi-Fi and reload index.html to refresh the cache.";
         document.getElementById("msg").textContent = m;
