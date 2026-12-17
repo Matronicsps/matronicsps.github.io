@@ -83,7 +83,7 @@
       <img id="success-logo" src="matronics-logo.png" alt="Matronics" />
       <div id="success-sub">Matronics • +961 70 962 401</div>
       <button id="close-browser" type="button">Close Browser</button>
-      <div id="close-hint">HEN already running — close browser to continue</div>
+      <div id="close-hint">HEN already running — close browser and have fun</div>
     </div>
 
     <div id="wrap"><div id="state"></div><div id="out"></div></div>
@@ -94,34 +94,78 @@
       var payload = urlParams.get("payload");
       if (payload === "hen" || payload === "goldhen") window.selectedPayload = payload;
 
-      /* ---- HEN already loaded detection ---- */
+      /* ---- HEN already loaded: persistent flag + real success detection ---- */
       (function () {
+        var KEY = "matronics_hen_loaded";
+        var marked = false;
+        function flagSet() {
+          try { return localStorage.getItem(KEY) === "1"; } catch (e) { return false; }
+        }
+        function flagWrite() {
+          try { localStorage.setItem(KEY, "1"); } catch (e) {}
+        }
+        function flagClear() {
+          try { localStorage.removeItem(KEY); } catch (e) {}
+        }
         function markAlready() {
-          if (document.body.className.indexOf("already") >= 0) return;
+          if (marked) return;
+          marked = true;
+          document.body.classList.remove("fail");
           document.body.classList.add("done", "already");
           var lbl = document.getElementById("success-label");
           if (lbl) lbl.textContent = "HEN Already Loaded";
+          var hint = document.getElementById("close-hint");
+          if (hint) hint.textContent = "HEN already running — close browser and have fun";
+          var m = document.getElementById("msg");
+          if (m) m.style.display = "none";
         }
-        // GoldHEN exposes window.goldhen / window.GoldHEN when running
-        if (window.goldhen || window.GoldHEN) { markAlready(); return; }
-        // Fallback: let jb.js set window.__henLoaded = true, or poll briefly
-        var tries = 0;
-        var iv = setInterval(function () {
-          tries++;
-          if (window.goldhen || window.GoldHEN || window.__henLoaded) {
-            clearInterval(iv);
-            markAlready();
-          } else if (tries >= 40) {
-            clearInterval(iv);
+
+        // 1) Previous successful run in this browser session
+        if (flagSet()) { markAlready(); }
+
+        // 2) Runtime globals (HEN already running right now)
+        if (window.goldhen || window.GoldHEN || window.__henLoaded) {
+          flagWrite();
+          markAlready();
+        }
+
+        // 3) Watch body.className for "done" — this is what jb.js sets on success
+        try {
+          var mo = new MutationObserver(function () {
+            if (document.body.classList.contains("done") &&
+                !document.body.classList.contains("fail") &&
+                !document.body.classList.contains("already")) {
+              flagWrite();
+            }
+          });
+          mo.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+        } catch (e) {}
+
+        // 4) Wrap __finishUI if jb.js (afunix stage) assigns it later
+        try {
+          var desc = Object.getOwnPropertyDescriptor(window, "__finishUI");
+          if (!desc || desc.configurable) {
+            Object.defineProperty(window, "__finishUI", {
+              configurable: true,
+              get: function () { return this.__finishUI_wrapped; },
+              set: function (fn) {
+                this.__finishUI_wrapped = function (ok) {
+                  if (ok) flagWrite();
+                  return fn.apply(this, arguments);
+                };
+              }
+            });
           }
-        }, 100);
+        } catch (e) {}
+
+        window.__markHenLoaded = function () { flagWrite(); markAlready(); };
+        window.__resetHenLoaded = function () { flagClear(); marked = false; };
       })();
 
       document.addEventListener("click", function (e) {
         var t = e.target;
         if (t && t.id === "close-browser") {
           window.close();
-          // Fallback for PS4 browser where window.close() may be ignored
           try { history.back(); } catch (err) {}
           try { location.href = "about:blank"; } catch (err) {}
         }
@@ -236,6 +280,7 @@
       }
 
       function loaderError() {
+        if (document.body.classList.contains("already")) return;
         document.body.className = "fail";
         var m = "Loader files unavailable. Reconnect Wi-Fi and reload index.html to refresh the cache.";
         document.getElementById("msg").textContent = m;
