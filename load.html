@@ -95,53 +95,49 @@
       if (payload === "hen" || payload === "goldhen") window.selectedPayload = payload;
 
       /* ---- HEN already loaded: persistent flag + real success detection ---- */
-      (function () {
-        var KEY = "matronics_hen_loaded";
-        var marked = false;
-        function flagSet() {
-          try { return localStorage.getItem(KEY) === "1"; } catch (e) { return false; }
-        }
-        function flagWrite() {
-          try { localStorage.setItem(KEY, "1"); } catch (e) {}
-        }
-        function flagClear() {
-          try { localStorage.removeItem(KEY); } catch (e) {}
-        }
-        function markAlready() {
-          if (marked) return;
-          marked = true;
-          document.body.classList.remove("fail");
-          document.body.classList.add("done", "already");
-          var lbl = document.getElementById("success-label");
-          if (lbl) lbl.textContent = "HEN Already Loaded";
-          var hint = document.getElementById("close-hint");
-          if (hint) hint.textContent = "HEN already running — close browser and have fun";
-          var m = document.getElementById("msg");
-          if (m) m.style.display = "none";
-        }
+      var HEN_KEY = "matronics_hen_loaded";
+      var henMarked = false;
+      function henFlagSet() {
+        try { return localStorage.getItem(HEN_KEY) === "1"; } catch (e) { return false; }
+      }
+      function henFlagWrite() {
+        try { localStorage.setItem(HEN_KEY, "1"); } catch (e) {}
+      }
+      function henFlagClear() {
+        try { localStorage.removeItem(HEN_KEY); } catch (e) {}
+      }
+      function markAlready() {
+        if (henMarked) return;
+        henMarked = true;
+        document.body.classList.remove("fail");
+        document.body.classList.add("done", "already");
+        var lbl = document.getElementById("success-label");
+        if (lbl) lbl.textContent = "HEN Already Loaded";
+        var hint = document.getElementById("close-hint");
+        if (hint) hint.textContent = "HEN already running — close browser and have fun";
+        var m = document.getElementById("msg");
+        if (m) m.style.display = "none";
+      }
 
-        // 1) Previous successful run in this browser session
-        if (flagSet()) { markAlready(); }
-
-        // 2) Runtime globals (HEN already running right now)
-        if (window.goldhen || window.GoldHEN || window.__henLoaded) {
-          flagWrite();
-          markAlready();
-        }
-
-        // 3) Watch body.className for "done" — this is what jb.js sets on success
+      // Decide BEFORE loading jb.js whether the exploit may run at all.
+      var HEN_ALREADY = henFlagSet() ||
+        !!(window.goldhen || window.GoldHEN || window.__henLoaded);
+      if (HEN_ALREADY) {
+        if (!henFlagSet()) henFlagWrite();
+        markAlready();
+      } else {
+        // Watch body.className: jb.js success sets class="done"
         try {
           var mo = new MutationObserver(function () {
             if (document.body.classList.contains("done") &&
                 !document.body.classList.contains("fail") &&
                 !document.body.classList.contains("already")) {
-              flagWrite();
+              henFlagWrite();
             }
           });
           mo.observe(document.body, { attributes: true, attributeFilter: ["class"] });
         } catch (e) {}
-
-        // 4) Wrap __finishUI if jb.js (afunix stage) assigns it later
+        // Wrap __finishUI if a stage assigns it later
         try {
           var desc = Object.getOwnPropertyDescriptor(window, "__finishUI");
           if (!desc || desc.configurable) {
@@ -150,17 +146,16 @@
               get: function () { return this.__finishUI_wrapped; },
               set: function (fn) {
                 this.__finishUI_wrapped = function (ok) {
-                  if (ok) flagWrite();
+                  if (ok) henFlagWrite();
                   return fn.apply(this, arguments);
                 };
               }
             });
           }
         } catch (e) {}
-
-        window.__markHenLoaded = function () { flagWrite(); markAlready(); };
-        window.__resetHenLoaded = function () { flagClear(); marked = false; };
-      })();
+      }
+      window.__markHenLoaded = function () { henFlagWrite(); markAlready(); };
+      window.__resetHenLoaded = function () { henFlagClear(); henMarked = false; };
 
       document.addEventListener("click", function (e) {
         var t = e.target;
@@ -295,7 +290,15 @@
           } catch (e) {}
         }
       }
+
+      // Only load the exploit module when HEN is NOT already loaded.
+      if (!HEN_ALREADY) {
+        var s = document.createElement("script");
+        s.type = "module";
+        s.src = "./js/jb.js";
+        s.onerror = loaderError;
+        document.head.appendChild(s);
+      }
     </script>
-    <script type="module" src="./js/jb.js" onerror="loaderError()"></script>
   </body>
 </html>
