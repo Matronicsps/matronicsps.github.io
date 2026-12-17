@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Matronics | PS4 Loader</title>
+    <title>MANSOOR0X | PS4 Loader</title>
     <style>
       :root { color-scheme: light; --bg:#ffffff; --panel:#ffffff; --line:#c0d4f0; --blue:#2563eb; --blue-dark:#1d4ed8; --muted:#5a6e8c; --red:#dc2626; }
       *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -54,9 +54,9 @@
   <body>
     <div id="brand">
       <div class="brand-left">
-        <img id="logo" src="matronics-logo.png" alt="Matronics Logo" />
+        <img id="logo" src="matronics-logo.png" alt="MANSOOR0X Logo" />
         <div class="brand-text">
-          <span class="brand-name">Matronics</span>
+          <span class="brand-name">MANSOOR0X</span>
           <span id="phone">+961 70 962 401</span>
         </div>
       </div>
@@ -73,8 +73,8 @@
         </svg>
       </div>
       <div id="success-label">GoldHEN Loaded</div>
-      <img id="success-logo" src="matronics-logo.png" alt="Matronics" />
-      <div id="success-sub">Matronics • +961 70 962 401</div>
+      <img id="success-logo" src="matronics-logo.png" alt="MANSOOR0X" />
+      <div id="success-sub">MANSOOR0X • +961 70 962 401</div>
     </div>
 
     <div id="wrap"><div id="state"></div><div id="out"></div></div>
@@ -85,6 +85,12 @@
       var payload = urlParams.get("payload");
       if (payload === "hen" || payload === "goldhen") window.selectedPayload = payload;
 
+      /* On 14.04, core.js reads `slots` at module-import time and chain_afunix.js
+         expects h1=1, repl=1, verbose=1, slots=5000000, primattempts=3 (from
+         saudid0s/1404hen). Inject them before ./js/jb.js loads, staying in the
+         hash when location.search is empty so cache.appcache keeps matching.
+         Also supports an opt-in ?webhook=https://discord.com/api/webhooks/...
+         (and optional &webhook_ck=1) parameter for capturing the full 14.04 log. */
       var fwMatch = /PlayStation\s+4[\/ ](\d+)\.(\d+)/.exec(navigator.userAgent);
       if (fwMatch) {
         var fwMinor = parseInt(fwMatch[2], 16).toString(16);
