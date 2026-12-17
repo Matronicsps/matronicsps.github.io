@@ -27,6 +27,10 @@
       #success-label{font-size:clamp(18px,4vw,24px);font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:var(--blue)}
       #success-sub{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
       #success-logo{width:64px;height:64px;object-fit:contain;background:#ffffff;margin-top:-2px}
+      #close-browser{display:none;margin-top:4px;padding:12px 26px;border:0;border-radius:12px;background:var(--blue);color:#ffffff;font:800 12px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;box-shadow:0 6px 22px rgba(37,99,235,.28);transition:background .15s ease,transform .1s ease}
+      #close-browser:hover{background:var(--blue-dark)}
+      #close-browser:active{transform:scale(.97)}
+      #close-hint{display:none;font-size:10px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase;margin-top:-4px}
       @keyframes popIn{0%{transform:scale(0);opacity:0}100%{transform:scale(1);opacity:1}}
       @keyframes drawCheck{to{stroke-dashoffset:0}}
       #wrap{padding:0}
@@ -38,6 +42,9 @@
       body.log #wrap{position:relative;z-index:1;padding:22px;max-width:1100px;margin:0 auto}
       body.log #state{display:block;font-size:14px;font-weight:800;margin-bottom:12px;letter-spacing:.08em;color:var(--blue)}
       body.log #out{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;background:#ffffff;border:1px solid var(--line);border-radius:14px;padding:16px;height:calc(100vh - 105px);overflow:auto;color:#0a1a2f}
+      body.already #success-logo,body.already #success-sub{display:none}
+      body.already #close-browser{display:inline-block}
+      body.already #close-hint{display:block}
       .ok{color:#16a34a}.bad{color:var(--red)}.warn{color:#d97706}code{color:#0a1a2f;background:#dbe8ff;padding:2px 5px;border-radius:4px}
       @media(max-width:520px){
         #brand{padding:14px 16px;font-size:10px;letter-spacing:.12em}
@@ -75,6 +82,8 @@
       <div id="success-label">GoldHEN Loaded</div>
       <img id="success-logo" src="matronics-logo.png" alt="Matronics" />
       <div id="success-sub">Matronics • +961 70 962 401</div>
+      <button id="close-browser" type="button">Close Browser</button>
+      <div id="close-hint">HEN already running — close browser to continue</div>
     </div>
 
     <div id="wrap"><div id="state"></div><div id="out"></div></div>
@@ -84,6 +93,39 @@
       var urlParams = new URLSearchParams(rawQuery);
       var payload = urlParams.get("payload");
       if (payload === "hen" || payload === "goldhen") window.selectedPayload = payload;
+
+      /* ---- HEN already loaded detection ---- */
+      (function () {
+        function markAlready() {
+          if (document.body.className.indexOf("already") >= 0) return;
+          document.body.classList.add("done", "already");
+          var lbl = document.getElementById("success-label");
+          if (lbl) lbl.textContent = "HEN Already Loaded";
+        }
+        // GoldHEN exposes window.goldhen / window.GoldHEN when running
+        if (window.goldhen || window.GoldHEN) { markAlready(); return; }
+        // Fallback: let jb.js set window.__henLoaded = true, or poll briefly
+        var tries = 0;
+        var iv = setInterval(function () {
+          tries++;
+          if (window.goldhen || window.GoldHEN || window.__henLoaded) {
+            clearInterval(iv);
+            markAlready();
+          } else if (tries >= 40) {
+            clearInterval(iv);
+          }
+        }, 100);
+      })();
+
+      document.addEventListener("click", function (e) {
+        var t = e.target;
+        if (t && t.id === "close-browser") {
+          window.close();
+          // Fallback for PS4 browser where window.close() may be ignored
+          try { history.back(); } catch (err) {}
+          try { location.href = "about:blank"; } catch (err) {}
+        }
+      });
 
       var fwMatch = /PlayStation\s+4[\/ ](\d+)\.(\d+)/.exec(navigator.userAgent);
       if (fwMatch) {
