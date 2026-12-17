@@ -1,5 +1,5 @@
 CACHE MANIFEST
-# 14.02 + 14.04 (rev 4)
+# 14.02 + 14.04 (rev 5 - added matronics-logo.png)
 
 ./
 index.html
@@ -8,6 +8,7 @@ load.html?payload=hen
 load.html?payload=hen&log=1
 load.html?payload=goldhen
 load.html?payload=goldhen&log=1
+matronics-logo.png
 rpc_worker.js
 js/jb.js
 js/afterglow.js
